@@ -3,25 +3,48 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { DEMO_PULSE } from "@/lib/swiggyMcp";
+import { SEED_PULSES } from "@/lib/swiggyMcp";
 import { MealMode, Pulse } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Utensils, Sparkles, BarChart3, ArrowRight } from "lucide-react";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Utensils, BarChart3, ArrowRight, Users, MapPin, Clock } from "lucide-react";
+
+const CAMPUSES = [
+  "All",
+  "VIT Bhopal",
+  "MANIT Bhopal",
+  "IIT Indore",
+  "VIT Vellore",
+  "SRM Kattankulathur",
+  "Manipal University Jaipur",
+  "IIITDM Jabalpur",
+  "IIT Delhi",
+];
 
 export default function HomePage() {
   const router = useRouter();
+  const [selectedCampus, setSelectedCampus] = useState("All");
   const [title, setTitle] = useState("Hostel Dinner Pulse");
-  const [community, setCommunity] = useState("Hostel Block B · VIT Bhopal");
+  const [community, setCommunity] = useState("VIT Bhopal, Kothri Kalan");
   const [targetBudget, setTargetBudget] = useState("180");
   const [timeWindow, setTimeWindow] = useState("8:00–9:00 PM");
   const [mode, setMode] = useState<MealMode>("both");
 
-  const loadDemo = () => {
-    localStorage.setItem(`pulse_${DEMO_PULSE.id}`, JSON.stringify(DEMO_PULSE));
-    router.push(`/pulse/${DEMO_PULSE.id}`);
+  const filteredPulses =
+    selectedCampus === "All"
+      ? SEED_PULSES
+      : SEED_PULSES.filter((pulse) =>
+          pulse.community.toLowerCase().includes(selectedCampus.toLowerCase())
+        );
+
+  const openSeedPulse = (pulse: Pulse) => {
+    if (!localStorage.getItem(`pulse_${pulse.id}`)) {
+      localStorage.setItem(`pulse_${pulse.id}`, JSON.stringify(pulse));
+    }
+    router.push(`/pulse/${pulse.id}`);
   };
 
   const handleCreate = (e: React.FormEvent) => {
@@ -43,7 +66,7 @@ export default function HomePage() {
 
   return (
     <main className="min-h-screen bg-slate-50 p-6 md:p-12">
-      <div className="mx-auto max-w-4xl space-y-8">
+      <div className="mx-auto max-w-5xl space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-2">
             <Utensils className="h-7 w-7 text-orange-600" />
@@ -58,36 +81,69 @@ export default function HomePage() {
           </Link>
         </div>
 
-        <Card className="border-orange-200 bg-orange-50/60">
-          <CardContent className="flex flex-col items-start justify-between gap-4 p-6 sm:flex-row sm:items-center">
-            <div>
-              <h2 className="text-lg font-semibold text-orange-950">Instant Demo Mode</h2>
-              <p className="text-sm text-orange-800">
-                Load a pre-seeded Friday Dinner Pulse (6 students, 3 cuisines) to test clustering & Swiggy MCP.
-              </p>
-            </div>
-            <Button onClick={loadDemo} className="bg-orange-600 hover:bg-orange-700 gap-2 shrink-0">
-              <Sparkles className="h-4 w-4" />
-              Load Demo Pulse
-            </Button>
-          </CardContent>
-        </Card>
+        <Tabs defaultValue="explore" className="space-y-4">
+          <TabsList>
+            <TabsTrigger value="explore">Active Campus Pulses ({SEED_PULSES.length})</TabsTrigger>
+            <TabsTrigger value="create">+ Create New Pulse</TabsTrigger>
+          </TabsList>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>Create a Campus Food Pulse</CardTitle>
-            <CardDescription>
-              Aggregate meal intent, budgets, and preferences before ordering or booking on Swiggy.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
+          <TabsContent value="explore" className="space-y-4">
+            <div className="flex flex-wrap gap-2">
+              {CAMPUSES.map((campus) => (
+                <Button
+                  key={campus}
+                  size="sm"
+                  variant={selectedCampus === campus ? "default" : "outline"}
+                  onClick={() => setSelectedCampus(campus)}
+                  className={selectedCampus === campus ? "bg-orange-600 hover:bg-orange-700" : "bg-white"}
+                >
+                  {campus}
+                </Button>
+              ))}
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {filteredPulses.map((pulse) => (
+                <Card key={pulse.id} className="flex flex-col justify-between hover:border-orange-300 transition">
+                  <CardHeader className="pb-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <Badge variant="outline" className="capitalize text-xs">{pulse.mode}</Badge>
+                      <span className="text-xs font-medium text-orange-700">₹{pulse.targetBudget} avg</span>
+                    </div>
+                    <CardTitle className="text-base mt-2">{pulse.title}</CardTitle>
+                    <CardDescription className="flex items-center gap-1 text-xs">
+                      <MapPin className="h-3.5 w-3.5 shrink-0" /> {pulse.community}
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent className="space-y-3">
+                    <div className="flex items-center justify-between text-xs text-slate-600">
+                      <span className="flex items-center gap-1"><Users className="h-3.5 w-3.5" /> {pulse.participants.length} joined</span>
+                      <span className="flex items-center gap-1"><Clock className="h-3.5 w-3.5" /> {pulse.timeWindow}</span>
+                    </div>
+                    <Button size="sm" className="w-full gap-1" onClick={() => openSeedPulse(pulse)}>
+                      Open Pulse <ArrowRight className="h-3.5 w-3.5" />
+                    </Button>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          </TabsContent>
+
+          <TabsContent value="create">
+            <Card>
+              <CardHeader>
+                <CardTitle>Create a Campus Food Pulse</CardTitle>
+                <CardDescription>
+                  Aggregate meal intent, budgets, and preferences before ordering or booking on Swiggy.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
             <form onSubmit={handleCreate} className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-1">
                 <label className="text-sm font-medium">Occasion Name</label>
                 <Input value={title} onChange={(e) => setTitle(e.target.value)} required />
               </div>
               <div className="space-y-1">
-                <label className="text-sm font-medium">Community / Hostel</label>
+                <label className="text-sm font-medium">Campus / Location</label>
                 <Input value={community} onChange={(e) => setCommunity(e.target.value)} required />
               </div>
               <div className="space-y-1">
@@ -121,8 +177,10 @@ export default function HomePage() {
                 </Button>
               </div>
             </form>
-          </CardContent>
-        </Card>
+              </CardContent>
+            </Card>
+          </TabsContent>
+        </Tabs>
       </div>
     </main>
   );

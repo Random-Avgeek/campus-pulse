@@ -4,7 +4,7 @@ import { Suspense, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import RestaurantMap from "@/components/RestaurantMap";
-import { DEMO_PULSE, search_restaurants, search_restaurants_dineout } from "@/lib/swiggyMcp";
+import { CUISINE_OPTIONS, SEED_PULSES, search_restaurants, search_restaurants_dineout } from "@/lib/swiggyMcp";
 import {
   buildSplitCarts,
   clusterParticipants,
@@ -52,10 +52,15 @@ function PulseRoomContent() {
 
   useEffect(() => {
     const saved = localStorage.getItem(`pulse_${id}`);
+    const seed = SEED_PULSES.find((pulse) => pulse.id === id);
+    let nextPulse: Pulse | null = null;
     if (saved) {
-      setPulse(JSON.parse(saved));
-    } else if (id === DEMO_PULSE.id) {
-      setPulse(DEMO_PULSE);
+      nextPulse = JSON.parse(saved) as Pulse;
+    } else if (seed) {
+      nextPulse = seed;
+    }
+    if (nextPulse) {
+      queueMicrotask(() => setPulse(nextPulse));
     }
   }, [id]);
 
@@ -179,9 +184,9 @@ function PulseRoomContent() {
                   value={cuisine}
                   onChange={(e) => setCuisine(e.target.value)}
                 >
-                  <option value="North Indian">North Indian</option>
-                  <option value="Pizza & Fast Food">Pizza & Fast Food</option>
-                  <option value="Biryani">Biryani</option>
+                  {CUISINE_OPTIONS.map((option) => (
+                    <option key={option} value={option}>{option}</option>
+                  ))}
                 </select>
                 <select
                   className="w-full rounded-md border px-3 py-2 text-sm bg-white"
