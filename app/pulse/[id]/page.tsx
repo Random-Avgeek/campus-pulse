@@ -1,18 +1,30 @@
 "use client";
 
 import { Suspense, useEffect, useState } from "react";
-import RestaurantMap from "@/components/RestaurantMap";
 import { useParams } from "next/navigation";
 import Link from "next/link";
+import RestaurantMap from "@/components/RestaurantMap";
 import { DEMO_PULSE, search_restaurants, search_restaurants_dineout } from "@/lib/swiggyMcp";
-import { clusterParticipants, PreferenceCluster } from "@/lib/clustering";
+import {
+  buildSplitCarts,
+  clusterParticipants,
+  PreferenceCluster,
+  scoreRestaurantForGroup,
+} from "@/lib/clustering";
 import { DietaryType, MockRestaurant, Participant, Pulse } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Users, IndianRupee, Clock, Copy, CheckCircle2, AlertTriangle, ArrowLeft } from "lucide-react";
 
 function PulseRoomContent() {
@@ -33,7 +45,10 @@ function PulseRoomContent() {
   const [budget, setBudget] = useState("180");
 
   // Organiser Approval Modal
-  const [selectedPlan, setSelectedPlan] = useState<{ restaurant: MockRestaurant; mode: "delivery" | "dineout" } | null>(null);
+  const [selectedPlan, setSelectedPlan] = useState<{
+    restaurant: MockRestaurant;
+    mode: "delivery" | "dineout";
+  } | null>(null);
 
   useEffect(() => {
     const saved = localStorage.getItem(`pulse_${id}`);
@@ -44,17 +59,17 @@ function PulseRoomContent() {
     }
   }, [id]);
 
-useEffect(() => {
-  if (!pulse) return;
-  const topCuisine = clusterParticipants(pulse.participants)[0]?.cuisine || "Any";
-  search_restaurants(topCuisine, pulse.targetBudget, pulse.community).then((res) => {
-    setMcpSource(res.source);
-    setDeliveryOpts(res.data);
-  });
-  search_restaurants_dineout(topCuisine, pulse.community).then((res) =>
-    setDineoutOpts(res.data)
-  );
-}, [pulse]);
+  useEffect(() => {
+    if (!pulse) return;
+    const topCuisine = clusterParticipants(pulse.participants)[0]?.cuisine || "Any";
+    search_restaurants(topCuisine, pulse.targetBudget, pulse.community).then((res) => {
+      setMcpSource(res.source);
+      setDeliveryOpts(res.data);
+    });
+    search_restaurants_dineout(topCuisine, pulse.community).then((res) =>
+      setDineoutOpts(res.data)
+    );
+  }, [pulse]);
 
   if (!pulse) {
     return <div className="p-12 text-center text-slate-600">Loading Pulse...</div>;
@@ -62,7 +77,20 @@ useEffect(() => {
 
   const clusters: PreferenceCluster[] = clusterParticipants(pulse.participants);
   const allBudgets = pulse.participants.map((p) => p.budget).sort((a, b) => a - b);
-  const medianBudget = allBudgets.length ? allBudgets[Math.floor(allBudgets.length / 2)] : pulse.targetBudget;
+  const medianBudget = allBudgets.length
+    ? allBudgets[Math.floor(allBudgets.length / 2)]
+    : pulse.targetBudget;
+
+  const rankedDelivery = [...deliveryOpts].sort(
+    (a, b) =>
+      scoreRestaurantForGroup(b, pulse.participants).score -
+      scoreRestaurantForGroup(a, pulse.participants).score
+  );
+  const rankedDineout = [...dineoutOpts].sort(
+    (a, b) =>
+      scoreRestaurantForGroup(b, pulse.participants).score -
+      scoreRestaurantForGroup(a, pulse.participants).score
+  );
 
   const handleJoin = (e: React.FormEvent) => {
     e.preventDefault();
@@ -118,16 +146,20 @@ useEffect(() => {
             <div>
               <div className="flex items-center gap-2">
                 <CardTitle className="text-2xl">{pulse.title}</CardTitle>
-                {pulse.status === "confirmed" && (
-                  <Badge className="bg-green-600">Confirmed</Badge>
-                )}
+                {pulse.status === "confirmed" && <Badge className="bg-green-600">Confirmed</Badge>}
               </div>
               <CardDescription className="mt-1">{pulse.community}</CardDescription>
             </div>
             <div className="flex gap-4 text-sm text-slate-700">
-              <span className="flex items-center gap-1 font-medium"><Users className="h-4 w-4 text-orange-600" /> {pulse.participants.length} joined</span>
-              <span className="flex items-center gap-1 font-medium"><IndianRupee className="h-4 w-4 text-orange-600" /> ₹{medianBudget} median</span>
-              <span className="flex items-center gap-1 font-medium"><Clock className="h-4 w-4 text-orange-600" /> {pulse.timeWindow}</span>
+              <span className="flex items-center gap-1 font-medium">
+                <Users className="h-4 w-4 text-orange-600" /> {pulse.participants.length} joined
+              </span>
+              <span className="flex items-center gap-1 font-medium">
+                <IndianRupee className="h-4 w-4 text-orange-600" /> ₹{medianBudget} median
+              </span>
+              <span className="flex items-center gap-1 font-medium">
+                <Clock className="h-4 w-4 text-orange-600" /> {pulse.timeWindow}
+              </span>
             </div>
           </CardHeader>
         </Card>
@@ -160,7 +192,12 @@ useEffect(() => {
                   <option value="non-veg">Non-Veg</option>
                   <option value="any">Any</option>
                 </select>
-                <Input type="number" placeholder="Max Budget (₹)" value={budget} onChange={(e) => setBudget(e.target.value)} />
+                <Input
+                  type="number"
+                  placeholder="Max Budget (₹)"
+                  value={budget}
+                  onChange={(e) => setBudget(e.target.value)}
+                />
                 <Button type="submit" className="w-full bg-orange-600 hover:bg-orange-700">
                   Submit Preference
                 </Button>
@@ -172,11 +209,15 @@ useEffect(() => {
           <Card className="md:col-span-2">
             <CardHeader>
               <CardTitle className="text-lg">Preference Clusters</CardTitle>
-              <CardDescription>Deterministic grouping by cuisine, dietary split, and Swiggy ₹1,000 cart cap.</CardDescription>
+              <CardDescription>
+                Deterministic grouping by cuisine, dietary split, and Swiggy ₹1,000 cart cap.
+              </CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
               {clusters.length === 0 ? (
-                <p className="text-sm text-slate-500">No preferences yet. Add one on the left to see clustering.</p>
+                <p className="text-sm text-slate-500">
+                  No preferences yet. Add one on the left to see clustering.
+                </p>
               ) : (
                 clusters.map((c) => (
                   <div key={c.cuisine} className="rounded-lg border bg-white p-4 space-y-2">
@@ -206,10 +247,12 @@ useEffect(() => {
         <Card>
           <CardHeader>
             <CardTitle className="text-lg">Swiggy-Powered Food Plans</CardTitle>
-            <CardDescription>Compare Delivery (Food MCP) and Dine-out (Dineout MCP) before organiser approval.</CardDescription>
+            <CardDescription>
+              Ranked by Group Fairness Score. Compare Delivery (Food MCP) and Dine-out (Dineout MCP).
+            </CardDescription>
           </CardHeader>
-          <CardContent>
-            <RestaurantMap restaurants={deliveryOpts}/>
+          <CardContent className="space-y-4">
+            <RestaurantMap restaurants={deliveryOpts} />
             <Tabs defaultValue="delivery">
               <TabsList className="mb-4">
                 <TabsTrigger value="delivery">Delivery (Food MCP)</TabsTrigger>
@@ -217,47 +260,77 @@ useEffect(() => {
               </TabsList>
 
               <TabsContent value="delivery" className="grid gap-4 sm:grid-cols-3">
-                {deliveryOpts.map((r) => (
-                  <Card key={r.id}>
-                    <CardHeader className="pb-2">
-                      <CardTitle className="text-base">{r.name}</CardTitle>
-                      <CardDescription>{r.cuisine} · ★ {r.rating} · {r.deliveryTime}</CardDescription>
-                    </CardHeader>
-                    <CardContent className="space-y-3">
-                      <p className="text-sm font-medium">Est. ₹{r.avgCostForOne} / person</p>
-                      <ul className="text-xs text-slate-600 space-y-1">
-                        {r.menu.slice(0, 2).map((m) => (
-                          <li key={m.id}>• {m.name} (₹{m.price})</li>
-                        ))}
-                      </ul>
-                      <Button size="sm" className="w-full" onClick={() => setSelectedPlan({ restaurant: r, mode: "delivery" })}>
-                        Review & Approve Order
-                      </Button>
-                    </CardContent>
-                  </Card>
-                ))}
+                {rankedDelivery.map((r) => {
+                  const match = scoreRestaurantForGroup(r, pulse.participants);
+                  return (
+                    <Card key={r.id}>
+                      <CardHeader className="pb-2">
+                        <div className="flex items-start justify-between gap-2">
+                          <CardTitle className="text-base">{r.name}</CardTitle>
+                          <Badge className="bg-emerald-600 shrink-0">{match.score}% Match</Badge>
+                        </div>
+                        <CardDescription>
+                          {r.cuisine} · ★ {r.rating} · {r.deliveryTime}
+                        </CardDescription>
+                        <p className="text-xs font-medium text-emerald-700">{match.summary}</p>
+                      </CardHeader>
+                      <CardContent className="space-y-3">
+                        <p className="text-sm font-medium">Est. ₹{r.avgCostForOne} / person</p>
+                        <ul className="text-xs text-slate-600 space-y-1">
+                          {r.menu.slice(0, 2).map((m) => (
+                            <li key={m.id}>
+                              • {m.name} (₹{m.price})
+                            </li>
+                          ))}
+                        </ul>
+                        <Button
+                          size="sm"
+                          className="w-full"
+                          onClick={() => setSelectedPlan({ restaurant: r, mode: "delivery" })}
+                        >
+                          Review & Approve Order
+                        </Button>
+                      </CardContent>
+                    </Card>
+                  );
+                })}
               </TabsContent>
 
               <TabsContent value="dineout" className="grid gap-4 sm:grid-cols-3">
-                {dineoutOpts.map((r) => (
-                  <Card key={r.id}>
-                    <CardHeader className="pb-2">
-                      <CardTitle className="text-base">{r.name}</CardTitle>
-                      <CardDescription>{r.cuisine} · ★ {r.rating}</CardDescription>
-                    </CardHeader>
-                    <CardContent className="space-y-3">
-                      <p className="text-sm font-medium">Avg ₹{r.avgCostForOne} / person</p>
-                      <div className="flex flex-wrap gap-1">
-                        {r.dineoutSlots?.map((slot) => (
-                          <Badge key={slot} variant="secondary" className="text-xs">{slot}</Badge>
-                        ))}
-                      </div>
-                      <Button size="sm" className="w-full" onClick={() => setSelectedPlan({ restaurant: r, mode: "dineout" })}>
-                        Review & Book Table
-                      </Button>
-                    </CardContent>
-                  </Card>
-                ))}
+                {rankedDineout.map((r) => {
+                  const match = scoreRestaurantForGroup(r, pulse.participants);
+                  return (
+                    <Card key={r.id}>
+                      <CardHeader className="pb-2">
+                        <div className="flex items-start justify-between gap-2">
+                          <CardTitle className="text-base">{r.name}</CardTitle>
+                          <Badge className="bg-emerald-600 shrink-0">{match.score}% Match</Badge>
+                        </div>
+                        <CardDescription>
+                          {r.cuisine} · ★ {r.rating}
+                        </CardDescription>
+                        <p className="text-xs font-medium text-emerald-700">{match.summary}</p>
+                      </CardHeader>
+                      <CardContent className="space-y-3">
+                        <p className="text-sm font-medium">Avg ₹{r.avgCostForOne} / person</p>
+                        <div className="flex flex-wrap gap-1">
+                          {r.dineoutSlots?.map((slot) => (
+                            <Badge key={slot} variant="secondary" className="text-xs">
+                              {slot}
+                            </Badge>
+                          ))}
+                        </div>
+                        <Button
+                          size="sm"
+                          className="w-full"
+                          onClick={() => setSelectedPlan({ restaurant: r, mode: "dineout" })}
+                        >
+                          Review & Book Table
+                        </Button>
+                      </CardContent>
+                    </Card>
+                  );
+                })}
               </TabsContent>
             </Tabs>
           </CardContent>
@@ -269,19 +342,68 @@ useEffect(() => {
             <DialogHeader>
               <DialogTitle>Organiser Approval Required</DialogTitle>
               <DialogDescription>
-                Review the final plan before proceeding to Swiggy {selectedPlan?.mode === "delivery" ? "Food MCP" : "Dineout MCP"}.
+                Review the final plan before proceeding to Swiggy{" "}
+                {selectedPlan?.mode === "delivery" ? "Food MCP" : "Dineout MCP"}.
               </DialogDescription>
             </DialogHeader>
-            {selectedPlan && (
-              <div className="space-y-2 text-sm py-2">
-                <p><strong>Restaurant:</strong> {selectedPlan.restaurant.name}</p>
-                <p><strong>Participants:</strong> {pulse.participants.length} students</p>
-                <p><strong>Estimated Per-Person Cost:</strong> ₹{selectedPlan.restaurant.avgCostForOne}</p>
-                <p><strong>MCP Workflow:</strong> {selectedPlan.mode === "delivery" ? "update_food_cart → place_food_order" : "get_available_slots → book_table"}</p>
-              </div>
-            )}
+            {selectedPlan &&
+              (() => {
+                const carts = buildSplitCarts(selectedPlan.restaurant, pulse.participants, 1000);
+                const grandTotal = carts.reduce((sum, c) => sum + c.subtotal, 0);
+                const perPerson = pulse.participants.length
+                  ? Math.round(grandTotal / pulse.participants.length)
+                  : selectedPlan.restaurant.avgCostForOne;
+
+                return (
+                  <div className="space-y-3 text-sm py-2 max-h-80 overflow-y-auto">
+                    <div className="rounded-md bg-slate-50 p-3 space-y-1 border">
+                      <p>
+                        <strong>Restaurant:</strong> {selectedPlan.restaurant.name}
+                      </p>
+                      <p>
+                        <strong>Group Total:</strong> ₹{grandTotal} (~₹{perPerson} / student across{" "}
+                        {pulse.participants.length} students)
+                      </p>
+                      <p className="text-xs text-slate-600">
+                        <strong>MCP Sequence:</strong>{" "}
+                        {selectedPlan.mode === "delivery"
+                          ? `update_food_cart (${carts.length} cart${carts.length > 1 ? "s" : ""}) → place_food_order`
+                          : "get_available_slots → book_table"}
+                      </p>
+                    </div>
+
+                    {selectedPlan.mode === "delivery" && carts.length > 0 && (
+                      <div className="space-y-2">
+                        <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                          Auto-Split Carts (Swiggy ₹1,000 Cap Enforced)
+                        </p>
+                        {carts.map((cart) => (
+                          <div key={cart.cartNumber} className="rounded-md border p-2.5 space-y-1">
+                            <div className="flex justify-between font-medium text-xs">
+                              <span>Cart #{cart.cartNumber}</span>
+                              <Badge variant="secondary">₹{cart.subtotal} / ₹1,000</Badge>
+                            </div>
+                            <ul className="text-xs text-slate-600 space-y-0.5">
+                              {cart.items.map((item, idx) => (
+                                <li key={idx} className="flex justify-between">
+                                  <span>
+                                    {item.participantName}: {item.itemName}
+                                  </span>
+                                  <span>₹{item.price}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
             <DialogFooter>
-              <Button variant="outline" onClick={() => setSelectedPlan(null)}>Cancel</Button>
+              <Button variant="outline" onClick={() => setSelectedPlan(null)}>
+                Cancel
+              </Button>
               <Button className="bg-green-600 hover:bg-green-700 gap-1" onClick={confirmOrder}>
                 <CheckCircle2 className="h-4 w-4" /> Confirm & Proceed
               </Button>
@@ -292,6 +414,7 @@ useEffect(() => {
     </main>
   );
 }
+
 export default function PulseRoomPage() {
   return (
     <Suspense fallback={<div className="p-12 text-center text-slate-600">Loading Pulse...</div>}>
